@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Xhiro Biznesi</title>
+<style>
+body{font-family:Arial;background:#f2f2f2;margin:0;padding:10px}
+.card{background:#fff;padding:15px;border-radius:12px;margin-bottom:12px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+input,button{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #ccc}
+button{background:#2563eb;color:#fff;border:none;font-weight:bold}
+button.red{background:#dc2626}
+.sale{display:flex;justify-content:space-between;margin:5px 0}
+.hidden{display:none}
+</style>
+</head>
+<body>
+
+<div id="login" class="card">
+<h2>Login</h2>
+<input id="user" placeholder="Username">
+<input id="pass" type="password" placeholder="Password">
+<button id="loginBtn">Hyr</button>
+<p>Admin: admin / admin123</p>
+</div>
+
+<div id="app" class="hidden">
+<div class="card">
+<b id="role"></b>
+<button class="red" onclick="logout()">Logout</button>
+</div>
+
+<div id="adminPanel" class="card hidden">
+<h3>Shto operator</h3>
+<input id="opUser" placeholder="Username">
+<input id="opPass" placeholder="Password">
+<button onclick="addOperator()">Shto</button>
+</div>
+
+<div class="card">
+<h3>Shto / Edit shitje</h3>
+<input id="product" placeholder="Produkti">
+<input id="date" type="date">
+<input id="amount" type="number" placeholder="Shuma">
+<button onclick="saveSale()">Ruaj</button>
+</div>
+
+<div class="card">
+<h3>Xhiro Ditore</h3>
+<input type="date" id="dayPick" onchange="daily()">
+<b id="dailyTotal"></b>
+</div>
+
+<div id="monthlyBox" class="card hidden">
+<h3>Xhiro Mujore</h3>
+<input type="month" id="monthPick" onchange="monthly()">
+<b id="monthlyTotal"></b>
+</div>
+
+<div id="salesBox" class="card hidden"></div>
+</div>
+
+<script>
+// Ruaj përdoruesit
+let users=JSON.parse(localStorage.users||"[]");
+if(!users.find(u=>u.username==='admin')) users.push({username:'admin',password:'admin123',role:'admin'});
+localStorage.users=JSON.stringify(users);
+
+// Ruaj shitjet
+let sales=JSON.parse(localStorage.sales||"[]");
+let current=null; let editId=null;
+
+// Login
+document.getElementById('loginBtn').onclick=function(){
+    let u=document.getElementById('user').value;
+    let p=document.getElementById('pass').value;
+    current=users.find(x=>x.username===u && x.password===p);
+    if(!current){ alert('Username ose password gabim!'); return; }
+    loginDiv(true);
+}
+
+// Menaxhimi i view
+function loginDiv(logged){
+    document.getElementById('login').classList.toggle('hidden', logged);
+    document.getElementById('app').classList.toggle('hidden', !logged);
+    if(logged){
+        document.getElementById('role').innerText=current.username+' ('+current.role+')';
+        document.getElementById('adminPanel').classList.toggle('hidden', current.role!=='admin');
+        document.getElementById('monthlyBox').classList.toggle('hidden', current.role!=='admin');
+        document.getElementById('salesBox').classList.toggle('hidden', current.role!=='admin');
+        renderSales();
+    }
+}
+
+// Logout
+function logout(){ current=null; loginDiv(false); }
+
+// Shto operator
+function addOperator(){
+    let opU=document.getElementById('opUser').value;
+    let opP=document.getElementById('opPass').value;
+    if(!opU||!opP) return;
+    users.push({username:opU,password:opP,role:'operator'});
+    localStorage.users=JSON.stringify(users);
+    document.getElementById('opUser').value='';
+    document.getElementById('opPass').value='';
+}
+
+// Shto/Edit shitje
+function saveSale(){
+    let product=document.getElementById('product').value;
+    let date=document.getElementById('date').value;
+    let amount=document.getElementById('amount').value;
+    if(!product||!date||!amount) return;
+    let s={id:editId||Date.now(),product,date,amount:+amount};
+    if(editId) sales=sales.map(x=>x.id===editId?s:x); else sales.push(s);
+    localStorage.sales=JSON.stringify(sales);
+    editId=null;
+    document.getElementById('product').value='';
+    document.getElementById('date').value='';
+    document.getElementById('amount').value='';
+    renderSales();
+}
+
+// Shfaq shitjet
+function renderSales(){
+    if(current.role!=='admin') return;
+    let salesBox=document.getElementById('salesBox');
+    salesBox.innerHTML='<h3>Shitjet</h3>';
+    sales.forEach(s=>{
+        let d=document.createElement('div'); d.className='sale';
+        d.innerHTML=`${s.date} ${s.product} ${s.amount}€ <button onclick="edit(${s.id})">✏️</button> <button onclick="del(${s.id})">🗑</button>`;
+        salesBox.appendChild(d);
+    });
+}
+
+// Edit
+function edit(id){
+    let s=sales.find(x=>x.id===id);
+    document.getElementById('product').value=s.product;
+    document.getElementById('date').value=s.date;
+    document.getElementById('amount').value=s.amount;
+    editId=id;
+}
+
+// Delete
+function del(id){
+    sales=sales.filter(x=>x.id!==id);
+    localStorage.sales=JSON.stringify(sales);
+    renderSales();
+}
+
+// Xhiro ditore
+function daily(){
+    let d=document.getElementById('dayPick').value;
+    document.getElementById('dailyTotal').innerText=sales.filter(s=>s.date===d).reduce((a,b)=>a+b.amount,0)+' €';
+}
+
+// Xhiro mujore
+function monthly(){
+    let m=document.getElementById('monthPick').value;
+    document.getElementById('monthlyTotal').innerText=sales.filter(s=>s.date.startsWith(m)).reduce((a,b)=>a+b.amount,0)+' €';
+}
+</script>
+
+</body>
+</html>
